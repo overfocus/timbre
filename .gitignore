@@ -1,3 +1,6 @@
 node_modules/
 .DS_Store
 .timbre-run/
+
+# Local tooling of the maintainer (not part of the project)
+CLAUDE.md
