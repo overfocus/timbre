@@ -1,0 +1,23 @@
+{
+  "name": "timbre",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Rewrites drafted prose in your own voice: a writer, a script and two reviewers per passage, and nothing written until you approve it.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "timbre": "bin/timbre.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "net",
+    "prompts"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

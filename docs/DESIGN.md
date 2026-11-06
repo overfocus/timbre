@@ -1,6 +1,6 @@
 # timbre: design note (2026-11-06)
 
-**Status: proposed.** Kevin's decisions so far are in "Decided"; the rest is a proposal for his review.
+**Status: accepted (Kevin, 2026-11-06).** Step 1 is built (2026-11-06); step 2 is next.
 
 ## What it is
 
@@ -16,7 +16,7 @@ It is for anyone whose drafts are not yet in their own voice: their own first dr
 |---|---|---|
 | 1 | How it reaches a model | **Pluggable, two built in.** Each model step is a command; timbre ships with Claude Code (`claude -p`) and the Anthropic API, and anyone can add another. |
 | 2 | Where a new user starts | **From samples, then learn.** `timbre init` drafts a voice guide from a folder of the user's own writing, for them to edit; every edit they make on the page refines it. |
-| 3 | Where it lives | **Its own repo, private until a stranger could use it end to end**, then public (Apache-2.0, as rigswig and agent-neuron). |
+| 3 | Where it lives | **Its own repo, private until a stranger could use it end to end**, then public (Apache-2.0, as rigswig; agent-neuron is MIT). |
 | 4 | Its look | **kevinferron.com's**, as rigswig and agent-neuron: black, neon green and cyan, Josefin Sans and Pixelify Sans, "brought to you by kevinferron.com". |
 | 5 | Its name | **timbre**: the quality that makes one voice recognisable among others. |
 
@@ -112,7 +112,7 @@ preset, his vault as the voice folder, his checks. His proposals and feedback ke
 
 ## Order of work
 
-1. **Skeleton**: the repo, the CLI, the Markdown adapter, the rules file with the general rules, the network and its
+1. **Skeleton** (done 2026-11-06): the repo, the CLI, the Markdown adapter, the rules file with the general rules, the network and its
    neurons ported from the kit with neutral prompts, the claude-code model. Tests with a stub model, as the kit's.
 2. **The Anthropic API model.**
 3. **`timbre init`**: a guide drafted from samples.

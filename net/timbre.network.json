@@ -1,0 +1,155 @@
+{
+  "version": 0,
+  "name": "timbre",
+  "description": "timbre's rewrite network: each passage is its own call, rewritten, checked by a script and by two independent reviewers (each model step batched over the passages that arrive together), retried once on their notes, then put to the writer on the page. Nothing here edits the file: `timbre run` writes a proposal, `timbre apply` the answers.",
+  "neurons": [
+    {
+      "id": "passages",
+      "source": true,
+      "description": "Each passage of the file, keyed by its id (replaces)."
+    },
+    {
+      "id": "writer",
+      "serve": [
+        "node",
+        "neurons/batch.mjs",
+        "writer"
+      ],
+      "timeout": 3600000,
+      "maxHops": 8,
+      "env": [
+        "HOME",
+        "USER",
+        "LOGNAME",
+        "TMPDIR",
+        "LANG",
+        "CLAUDE_CONFIG_DIR",
+        "TIMBRE_RUN",
+        "TIMBRE_SLOTS",
+        "TIMBRE_BATCH_MS"
+      ],
+      "description": "The writer step, once for every passage that arrives together; a second time, with the reviewers' notes, for those that failed round 1."
+    },
+    {
+      "id": "invariants",
+      "run": [
+        "node",
+        "neurons/invariants.mjs"
+      ],
+      "env": [
+        "TIMBRE_RUN"
+      ],
+      "description": "The script: what the rules file says a rewrite must keep (numbers, links, code, quotations, tokens, shape, length) and must not add. Always passes the result on."
+    },
+    {
+      "id": "voice-check",
+      "serve": [
+        "node",
+        "neurons/batch.mjs",
+        "voice"
+      ],
+      "timeout": 3600000,
+      "env": [
+        "HOME",
+        "USER",
+        "LOGNAME",
+        "TMPDIR",
+        "LANG",
+        "CLAUDE_CONFIG_DIR",
+        "TIMBRE_RUN",
+        "TIMBRE_SLOTS",
+        "TIMBRE_BATCH_MS"
+      ],
+      "description": "The voice reviewer, once for every rewrite that arrives together, in a folder of its own (it never sees the other verdict). A rewrite that failed the invariants is not sent."
+    },
+    {
+      "id": "fact-check",
+      "serve": [
+        "node",
+        "neurons/batch.mjs",
+        "fact"
+      ],
+      "timeout": 3600000,
+      "env": [
+        "HOME",
+        "USER",
+        "LOGNAME",
+        "TMPDIR",
+        "LANG",
+        "CLAUDE_CONFIG_DIR",
+        "TIMBRE_RUN",
+        "TIMBRE_SLOTS",
+        "TIMBRE_BATCH_MS"
+      ],
+      "description": "The fact reviewer, once for every rewrite that arrives together, in a folder of its own (it never sees the other verdict). A rewrite that failed the invariants is not sent."
+    },
+    {
+      "id": "retry",
+      "run": [
+        "node",
+        "neurons/retry.mjs"
+      ],
+      "threshold": 2,
+      "within": 3600000,
+      "description": "Both verdicts on a round-1 rewrite: if either failed, the passage goes back to the writer once with every note."
+    },
+    {
+      "id": "ready",
+      "run": [
+        "node",
+        "neurons/ready.mjs"
+      ],
+      "threshold": 2,
+      "within": 3600000,
+      "description": "Both verdicts: a passing rewrite, or any round-2 one, goes to the writer as { title, draft, proposal, notes }."
+    },
+    {
+      "id": "you",
+      "human": true,
+      "timeout": 86400000,
+      "description": "Approve the rewrite, edit it, or say no. Nothing is written to the file until timbre apply runs on the proposal."
+    }
+  ],
+  "links": [
+    {
+      "from": "passages",
+      "to": "writer"
+    },
+    {
+      "from": "writer",
+      "to": "invariants"
+    },
+    {
+      "from": "invariants",
+      "to": "voice-check"
+    },
+    {
+      "from": "invariants",
+      "to": "fact-check"
+    },
+    {
+      "from": "voice-check",
+      "to": "retry"
+    },
+    {
+      "from": "fact-check",
+      "to": "retry"
+    },
+    {
+      "from": "voice-check",
+      "to": "ready"
+    },
+    {
+      "from": "fact-check",
+      "to": "ready"
+    },
+    {
+      "from": "retry",
+      "to": "writer"
+    },
+    {
+      "from": "ready",
+      "to": "you"
+    }
+  ]
+}
