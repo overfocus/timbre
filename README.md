@@ -43,7 +43,7 @@ follows it (up to `<!-- /timbre -->`). Answers you did not give on the page can 
 | `guide.md` | Your voice: its traits, and a numbered **checklist** the voice reviewer scores every rewrite against. Mark a check "(must)" to make it decide the verdict. |
 | `samples/` | Your own writing, read for patterns, never copied. |
 | `rules.json` | The script's rules (`src/rules.mjs`): built-ins on or off, `presets` (`no-dashes`, `first-person-singular`), `keep` tokens, `ban` patterns. Optional. |
-| `config.json` | `models`: per step (`default`, `writer`, `voice`, `fact`) `{ "use": "claude-code", "model": "sonnet" }` or `{ "use": "command", "command": [...] }`; `check`: a command `apply` runs after writing (a failure puts the file back). Optional. |
+| `config.json` | `models`: per step (`default`, `writer`, `voice`, `fact`) `{ "use": "claude-code", "model": "sonnet" }`, `{ "use": "command", "command": [...] }`, or `{ "use": "mcp", "servers": [{ "name", "command", "tool" }] }` (up to n MCP servers, tried in order until one answers; a shared `servers` map and per-step `tool`; `docs/models-mcp.md`); `check`: a command `apply` runs after writing (a failure puts the file back). Optional. |
 | `feedback.jsonl` | Written by `apply`: every draft, rewrite and final, with the outcome. |
 | `backups/` | Written by `apply`: the file as it was. |
 
