@@ -175,6 +175,7 @@ export async function runTimbre({ file, voice, adapter, engine, person, only, sl
       req.end();
     });
 
+  const stderrLine = (line) => process.stderr.write(`timbre: ${line}\n`);
   const post = (body) => request('/answer', 'POST', JSON.stringify(body));
 
   const getState = async () => {
@@ -192,18 +193,24 @@ export async function runTimbre({ file, voice, adapter, engine, person, only, sl
     let given = null;
     try {
       given = (await Promise.race([Promise.resolve().then(() => person(item, answer)), answer])) ?? null;
-    } catch {
+    } catch (e) {
+      stderrLine(`desk person ${item.id} threw: ${e.message}`);
       given = null;
     }
-    if (!given || !given.kind) return;
+    if (!given || !given.kind) {
+      stderrLine(`desk person ${item.id} gave nothing: the item keeps waiting`);
+      return;
+    }
     const text = given.text ?? (given.kind === 'approve' ? approveText(item) : '');
     try {
       const it = (await getState().catch(() => null))?.items?.find((i) => i.id === item.id);
-      if (it?.status !== 'waiting') return;
+      if (it?.status !== 'waiting') return; // the page answered first: its own line records it
       const body = { item: item.id, kind: given.kind };
       if (given.kind === 'edit') body.text = text;
-      if (!(await post(body)).ok) return; // the page answered first: its own line records it
-    } catch {
+      const r = await post(body);
+      if (!r.ok) stderrLine(`desk post ${item.id} was refused (${r.text.trim().slice(0, 120)}) — the page answered first`);
+    } catch (e) {
+      stderrLine(`desk person ${item.id} could not answer: ${e.message}`);
       return; // the desk is gone; what answered has its line
     }
   };

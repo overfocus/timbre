@@ -10,8 +10,9 @@
 //   other-tool   offers the tool "x"
 //   slow <ms>    waits <ms> before answering
 //   hang         never answers tools/call
+//   echo-voice   answers normally, but writes the call's `voice` argument to <run>/voice-args.json
 //   crash        exits before the handshake
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const MODE = process.argv[2] ?? 'ok';
@@ -95,12 +96,17 @@ process.stdin.on('data', (c) => {
         send({ jsonrpc: '2.0', id: msg.id, result: { tools: [{ name: tool, inputSchema: { type: 'object' } }] } });
         break;
       }
-      case 'tools/call':
+      case 'tools/call': {
+        if (MODE === 'echo-voice') {
+          const run = process.env.TIMBRE_RUN;
+          if (run) writeFileSync(path.join(run, 'voice-args.json'), JSON.stringify(msg.params.arguments.voice ?? null));
+        }
         if (MODE === 'slow') setTimeout(() => answerTheCall(msg), EXTRA);
         else if (MODE === 'hang') {
           /* never */
         } else answerTheCall(msg);
         break;
+      }
       default:
         send({ jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: `no method ${msg.method} here` } });
     }
