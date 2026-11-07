@@ -129,3 +129,6 @@ preset, his vault as the voice folder, his checks. His proposals and feedback ke
   (`run` ends in a proposal; `run --apply` writes at the end), unless Kevin prefers one.
 - **How strict the reviewers are**: the side-by-side (decision 0008) found one-passage-at-a-time reviews noisy. The
   batched version is the default; whether its notes are useful enough is the first real file's question.
+
+A later experiment, not in this order of work: lenov's edit proposals through timbre's network, with the guide as
+the tested claim (`docs/lenov-proposals.md`, proposed 2026-11-07).
