@@ -4,8 +4,9 @@ timbre rewrites drafted prose so it sounds like you wrote it. It never changes w
 second reviewer hold the claims, numbers, quotations and links in place, and nothing is written into your file until
 you approve, edit or refuse each passage on a local page.
 
-**Status: private, being built.** Step 1 of `docs/DESIGN.md` (the run, the page, apply, Markdown and plain text,
-Claude Code as the model) works. `timbre init`, the Anthropic API model and learning from your edits come next.
+**Status: private, being built.** Steps 1, 3 and 4 of `docs/DESIGN.md` work: the run, the page, `timbre apply`, Markdown
+and plain text, the `claude-code`, `command` and `mcp` model channels, and — from your samples — `timbre init` and
+learning from your edits. The Anthropic API model (step 2) and the kit wrapper (step 5) come next.
 
 ## How it works
 
@@ -30,14 +31,70 @@ the plant, and timbre relays the `desk: <url>` line its run prints on stderr (th
 declines).
 
 ```sh
+timbre init samples/*.md --voice ~/.timbre/me   # once: a voice folder drafted from your own writing, a draft to correct
 timbre passages post.md            # what would be rewritten, with ids
-timbre run post.md                 # the page opens as passages clear their checks; ends in post.timbre.md
+timbre run post.md --voice ~/.timbre/me          # the page opens as passages clear their checks; ends in post.timbre.md
 timbre apply post.timbre.md        # writes what you approved or edited, backs up first, logs to the voice folder
+timbre guide --voice ~/.timbre/me  # what the guide says now, what it has learned included
 ```
 
 `timbre run --only <id,id>` takes some passages; a `<!-- timbre -->` comment in a Markdown file limits the run to what
 follows it (up to `<!-- /timbre -->`). Answers you did not give on the page can be written on the proposal's
 `Answer:` lines: `ok`, `ok 1` or `ok 2` (a round), `no`, or your own text.
+
+## Init: the voice folder, drafted from your samples
+
+```sh
+timbre init samples/*.md --voice ~/.timbre/me
+```
+
+One run of it: timbre reads each sample file, copies it into `samples/` (copies, not links: the folder must stand
+alone when the originals move), and makes ONE model call with the samples' texts as its input. The reply is drafted
+into `guide.md` — the traits, a numbered checklist (its musts marked), the guardrails — and a starting `rules.json`,
+checked by the same shape the run reads. `feedback.jsonl` and `backups/` are created empty, and no `config.json` is
+written: which channel a run uses stays yours to set.
+
+The guide is a draft, and the first line inside it says so plainly: correct it before the first run, because its
+checklist is what the voice reviewer scores every rewrite against.
+
+The channel the draft goes through is `--through` — a models object exactly like a config's `"models"`, inline or as
+a file:
+
+```sh
+timbre init samples/*.md --through '{"default": {"use": "command", "command": ["my-model", "--json"]}}'
+timbre init samples/*.md --through models.json
+```
+
+Without it, the call goes through Claude Code as signed in (`{"default": {"use": "claude-code"}}`). `mcp` works the
+same as in a config. timbre refuses to run when it can refuse: a voice folder that already has `guide.md` (correct
+that one, or pass `--voice` for a new folder), a sample it cannot read, and a `--through` with a channel or shape the
+config checks would refuse. A refused or failed init leaves no voice folder behind.
+
+## Guide: what the voice folder says
+
+```sh
+timbre guide --voice ~/.timbre/me
+```
+
+Prints the voice folder's `guide.md` — the draft you corrected, and, when learning is on, the section that has
+learned from your edits.
+
+## Learning from your edits
+
+Learning is opt-in, and by config: an apply with a `learn` model entry in the voice folder's config learns from the
+passages you edited; without the entry it does nothing, since each edited passage burns a model call.
+
+```json
+{ "models": { "default": { "use": "claude-code", "model": "sonnet" }, "learn": { "use": "claude-code" } } }
+```
+
+After a successful apply, one model call per edited passage words a candidate rule from the writer's own edited text:
+the rewrite you were shown, and what you kept instead. The call carries only that passage's before and after — never
+the file, the guide or the samples. Each candidate lands in the guide's `## Learned from edits`, and every apply
+re-checks the section: the same wording seen a second time (punctuation and case aside) is promoted to a rule, the
+two candidates gone; a wording seen again later joins its rule's sources — the rule line says where and when each
+sighting came from. A wording call that fails or answers the wrong shape is a note on the apply's output, never a
+reason to undo it.
 
 ## The voice folder
 
@@ -45,10 +102,10 @@ follows it (up to `<!-- /timbre -->`). Answers you did not give on the page can 
 
 | File | What it is |
 |---|---|
-| `guide.md` | Your voice: its traits, and a numbered **checklist** the voice reviewer scores every rewrite against. Mark a check "(must)" to make it decide the verdict. |
-| `samples/` | Your own writing, read for patterns, never copied. |
-| `rules.json` | The script's rules (`src/rules.mjs`): built-ins on or off, `presets` (`no-dashes`, `first-person-singular`), `keep` tokens, `ban` patterns. Optional. |
-| `config.json` | `models`: per step (`default`, `writer`, `voice`, `fact`) `{ "use": "claude-code", "model": "sonnet" }`, `{ "use": "command", "command": [...] }`, or `{ "use": "mcp", "servers": [{ "name", "command", "tool" }] }` (up to n MCP servers, tried in order until one answers; a shared `servers` map and per-step `tool`; `docs/models-mcp.md`); `check`: a command `apply` runs after writing (a failure puts the file back). Optional. |
+| `guide.md` | Your voice: its traits, and a numbered **checklist** the voice reviewer scores every rewrite against. Mark a check "(must)" to make it decide the verdict. Written once by `timbre init` (its first line says it is a draft to correct). `apply` learns into it: under `## Learned from edits`, a candidate rule per edit, and a rule once the same wording has been seen twice. |
+| `samples/` | Your own writing, copied here by `timbre init` (or dropped in yourself): read for patterns, never quoted back or written into your files. |
+| `rules.json` | The script's rules (`src/rules.mjs`): built-ins on or off, `presets` (`no-dashes`, `first-person-singular`), `keep` tokens, `ban` patterns. Started by `timbre init`; optional. |
+| `config.json` | `models`: per step (`default`, `writer`, `voice`, `fact`, `learn`) `{ "use": "claude-code", "model": "sonnet" }`, `{ "use": "command", "command": [...] }`, or `{ "use": "mcp", "servers": [{ "name", "command", "tool" }] }` (up to n MCP servers, tried in order until one answers; a shared `servers` map and per-step `tool`; `docs/models-mcp.md`); `learn` is the wording step learning runs when it is there, and skips when it is not; `check`: a command `apply` runs after writing (a failure puts the file back). Optional. |
 | `feedback.jsonl` | Written by `apply`: every draft, rewrite and final, with the outcome. |
 | `backups/` | Written by `apply`: the file as it was. |
 
@@ -57,9 +114,9 @@ brief on stdin, and writes its JSON file into the folder, as `test/stub-model.mj
 
 ## Develop
 
-`npm test` runs the adapters, rules and proposal tests, and the whole network end to end with a stub model and a
-scripted person (no model, no network). The engine is the built `neuron-engine` binary: the end-to-end runs skip when
-it is not built (build it, or set `TIMBRE_ENGINE`).
+`npm test` runs the adapters, the rules and proposal tests, `timbre init` and the learning with stub channels, and the
+whole network end to end with a stub model and a scripted person (no model, no network). The engine is the built
+`neuron-engine` binary: the end-to-end runs skip when it is not built (build it, or set `TIMBRE_ENGINE`).
 
 ## Licence
 
