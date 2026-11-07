@@ -71,12 +71,21 @@ async function main() {
     const list = (xs) => (xs.length ? xs.join(', ') : 'none');
     console.log(`${flags['dry-run'] ? 'would apply' : 'applied'} to ${r.target}: approved ${list(r.applied)}; edited ${list(r.edited)}; rejected ${list(r.rejected)}; unanswered ${list(r.unanswered)}`);
     for (const s of [...r.skipped, ...r.invalid]) console.log(`  skipped ${s}`);
+    for (const x of r.learned?.learned ?? []) console.log(`learned: candidate from ${x.id} — under "${x.wording}", in the guide's Learned from edits`);
+    for (const p of r.learned?.promoted ?? []) console.log(p.mode === 'joined' ? `promoted (seen ${p.seen}): "${p.wording}" — seen again, the rule's sources` : `promoted (seen ${p.seen}): "${p.wording}" is a rule now`);
+    for (const f of r.learned?.failures ?? []) console.log(`  not learned: ${f}`);
     if (r.backup) console.log(`backup: ${r.backup}`);
     if (r.check) console.log(`check (${r.check.cmd}): ${r.check.ok ? 'passed' : 'FAILED, the file is restored and nothing was logged'}`);
     if (r.restored) {
       console.log(r.check.output);
       process.exitCode = 1;
     }
+    return;
+  }
+
+  if (cmd === 'guide') {
+    const voice = readVoice(voiceDir(flags.voice));
+    process.stdout.write(readFileSync(voice.guide, 'utf8'));
     return;
   }
 
