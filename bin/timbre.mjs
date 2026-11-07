@@ -6,10 +6,17 @@ import path from 'node:path';
 import { adapterFor } from '../src/adapters/index.mjs';
 import { applyProposal } from '../src/apply.mjs';
 import { findEngine } from '../src/engine.mjs';
+import { initVoice, throughModels } from '../src/init.mjs';
 import { proposalFromRun, runTimbre } from '../src/run.mjs';
 import { readVoice, voiceDir } from '../src/voice.mjs';
 
 const USAGE = `usage:
+  timbre init <samples..> [--voice <dir>] [--through "<json>"|<path>]
+      a new voice folder from your own writing: the samples copied, and one model call drafts guide.md (a draft
+      for you to correct) and a starting rules.json; --through names the channel, a models object like a
+      config's "models" (default: claude-code, as signed in to Claude Code)
+  timbre guide [--voice <dir>]
+      print the voice folder's guide.md
   timbre run <file> [--voice <dir>] [--only <id,id>] [--out <proposal>] [--adapter <name|module>] [--slots <n>] [--open no]
       rewrite the file's passages; answer each on the page that opens; ends in a proposal (<file>.timbre.md)
   timbre apply <proposal> [--voice <dir>] [--check "<command>"] [--dry-run]
@@ -44,6 +51,17 @@ async function main() {
     if (!pos[0]) throw new Error('timbre passages <file>');
     const adapter = await adapterFor(pos[0], flags.adapter);
     for (const p of adapter.passages(readFileSync(pos[0], 'utf8'))) console.log(`${p.id}\t${p.kind}\t${p.text.length > 70 ? `${p.text.slice(0, 69)}…` : p.text}`);
+    return;
+  }
+
+  if (cmd === 'init') {
+    if (!pos.length) throw new Error('timbre init <samples..> (the files whose writing the voice is drawn from)');
+    const n = [...new Set(pos)].length;
+    const r = await initVoice({ samples: pos, voice: voiceDir(flags.voice), through: throughModels(flags.through) });
+    console.log(`timbre init: voice folder ${r.voice} (${n} sample${n === 1 ? '' : 's'} given, ${r.copied.length} copied into samples/)`);
+    console.log(`  guide.md: drafted by one model call through ${r.use} (${r.ms ? `${Math.round(r.ms / 100) / 10}s` : 'no clock'}), rules.json started (${Object.keys(r.rulesOf).length || 'no extra'} entries; built-ins always on), feedback.jsonl and backups/ empty`);
+    console.log(`DRAFT: ${r.guide} is a draft for you to correct — read it and fix what the model got wrong before any run: it is the contract the reviewers score against.`);
+    console.log(`next: correct guide.md (timbre guide prints it), then timbre run <file> --voice ${r.voice}`);
     return;
   }
 

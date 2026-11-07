@@ -19,21 +19,8 @@ export function voiceDir(flag, env = process.env) {
 }
 
 /** The voice folder at `dir`, read and checked. Throws with what is missing. */
-export function readVoice(dir) {
-  if (!existsSync(dir)) throw new Error(`no voice folder at ${dir} (make one with a guide.md, or pass --voice)`);
-  const guide = path.join(dir, 'guide.md');
-  if (!existsSync(guide)) throw new Error(`${dir} has no guide.md: it is the contract the reviewers score against`);
-  const sdir = path.join(dir, 'samples');
-  const samples = existsSync(sdir)
-    ? readdirSync(sdir)
-        .filter((f) => !f.startsWith('.'))
-        .map((f) => path.join(sdir, f))
-        .filter((f) => statSync(f).isFile())
-        .sort()
-    : [];
-  const cfgFile = path.join(dir, 'config.json');
-  const config = existsSync(cfgFile) ? JSON.parse(readFileSync(cfgFile, 'utf8')) : {};
-  const models = { ...DEFAULT_MODELS, ...(config.models ?? {}) };
+/** A config's `models` object, checked: the uses timbre knows, and each use's shape. Throws with what is wrong. */
+export function checkModels(models) {
   if (models.servers) {
     const map = models.servers;
     if (!map || typeof map !== 'object' || Array.isArray(map))
@@ -73,6 +60,25 @@ export function readVoice(dir) {
       }
     }
   }
+}
+
+/** The voice folder at `dir`, read and checked. Throws with what is missing. */
+export function readVoice(dir) {
+  if (!existsSync(dir)) throw new Error(`no voice folder at ${dir} (make one with a guide.md, or pass --voice)`);
+  const guide = path.join(dir, 'guide.md');
+  if (!existsSync(guide)) throw new Error(`${dir} has no guide.md: it is the contract the reviewers score against`);
+  const sdir = path.join(dir, 'samples');
+  const samples = existsSync(sdir)
+    ? readdirSync(sdir)
+        .filter((f) => !f.startsWith('.'))
+        .map((f) => path.join(sdir, f))
+        .filter((f) => statSync(f).isFile())
+        .sort()
+    : [];
+  const cfgFile = path.join(dir, 'config.json');
+  const config = existsSync(cfgFile) ? JSON.parse(readFileSync(cfgFile, 'utf8')) : {};
+  const models = { ...DEFAULT_MODELS, ...(config.models ?? {}) };
+  checkModels(models);
   return {
     dir,
     guide,
