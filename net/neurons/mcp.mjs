@@ -60,7 +60,7 @@ export function serversFor(step, m, models) {
  * answer { obj, usd, ms }. Every failure throws with the server's name in
  * it, so the failover log and the final error name the server honestly.
  */
-function callServer(entry, { step, dir, system_prompt, brief, files, expects }) {
+function callServer(entry, { step, dir, system_prompt, brief, files, expects, voice }) {
   return new Promise((resolve, reject) => {
     const started = Date.now();
     let lastLine = Date.now();
@@ -157,7 +157,7 @@ function callServer(entry, { step, dir, system_prompt, brief, files, expects }) 
       }
       const call = await ask('tools/call', {
         name: entry.tool,
-        arguments: { step, expects, system_prompt, brief, files },
+        arguments: { step, expects, system_prompt, brief, files, ...(voice && { voice }) },
       });
       if (call.isError) fail('the tool answered with an error');
       child.stdin.end();
@@ -210,11 +210,26 @@ export async function mcpModel({ step, dir, brief, m, models }) {
       .map((f) => [f, JSON.parse(readFileSync(path.join(dir, f), 'utf8'))]),
   );
   const expects = STEP_FILE[step];
+  // The voice folder's guide and samples are file paths in the staged
+  // header; a model behind MCP cannot read files, so their contents ride the
+  // call too (the chosen model call is the only place they go).
+  const head = files['passages.json'];
+  const readHere = (p) => {
+    try {
+      return { path: p, text: readFileSync(p, 'utf8') };
+    } catch {
+      return { path: p, unreadable: true };
+    }
+  };
+  const voice =
+    head?.guide
+      ? { guide: readHere(head.guide), samples: (head.samples ?? []).map((s) => readHere(s)) }
+      : null;
   let last = '';
   for (const entry of entries) {
     const t0 = Date.now();
     try {
-      const { obj, usd } = await callServer(entry, { step, dir, system_prompt, brief, files, expects });
+      const { obj, usd } = await callServer(entry, { step, dir, system_prompt, brief, files, expects, voice });
       writeFileSync(path.join(dir, expects), `${JSON.stringify(obj, null, 2)}\n`);
       costRow({ step, server: entry.name, ms: Date.now() - t0, usd, ok: true });
       return;

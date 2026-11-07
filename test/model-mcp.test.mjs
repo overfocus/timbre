@@ -21,6 +21,7 @@ try {
 } catch {
   engine = null;
 }
+const SKIP = !engine && 'neuron-engine binary not found (build it: cargo build --release in ../agent-neuron/rust-engine, or set TIMBRE_ENGINE to a folder with the built engine)';
 
 let seq = 0;
 function setup(mode, extra) {
@@ -156,7 +157,38 @@ test('the config check accepts and rejects the mcp shapes', () => {
   assert.throws(() => readVoice(withVoice({ modelz: {} })), /uses "undefined"/);
 });
 
-test('the whole network over MCP: three passages through the stub server', { skip: !engine && 'agent-neuron engine not found (set TIMBRE_ENGINE)', timeout: 120000 }, async () => {
+test('the guide and samples travel in the call as contents', async () => {
+  const { run, dir, servers } = setup('echo-voice');
+  const g = path.join(run, 'guide.md');
+  writeFileSync(g, 'THE GUIDE LINE\n');
+  const s1 = path.join(run, 'sample-a.md');
+  writeFileSync(s1, 'A SAMPLE LINE\n');
+  writeFileSync(
+    path.join(dir, 'passages.json'),
+    JSON.stringify({ guide: g, samples: [s1], rules: {}, passages: [{ id: 'x#1', text: 'One line.' }] }),
+  );
+  await mcpModel({ step: 'writer', dir, brief: 'b', m: { use: 'mcp', servers }, models: {} });
+  const v = JSON.parse(readFileSync(path.join(run, 'voice-args.json'), 'utf8'));
+  assert.equal(v.guide.path, g);
+  assert.equal(v.guide.text, 'THE GUIDE LINE\n');
+  assert.deepEqual(v.samples.map((s) => s.path), [s1]);
+  assert.equal(v.samples[0].text, 'A SAMPLE LINE\n');
+});
+
+test('a missing sample file rides as unreadable, not a thrown call', async () => {
+  const { run, dir, servers } = setup('echo-voice');
+  const g = path.join(run, 'guide.md');
+  writeFileSync(g, 'THE GUIDE LINE\n');
+  writeFileSync(
+    path.join(dir, 'passages.json'),
+    JSON.stringify({ guide: g, samples: [path.join(run, 'gone.md')], rules: {}, passages: [{ id: 'x#1', text: 'One line.' }] }),
+  );
+  await mcpModel({ step: 'writer', dir, brief: 'b', m: { use: 'mcp', servers }, models: {} });
+  const v = JSON.parse(readFileSync(path.join(run, 'voice-args.json'), 'utf8'));
+  assert.ok(v.samples[0].unreadable);
+});
+
+test('the whole network over MCP: three passages through the stub server', { skip: SKIP, timeout: 120000 }, async () => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'timbre-mcp-e2e-'));
   copyFileSync(path.join(HERE, 'fixtures', 'post.md'), path.join(tmp, 'post.md'));
   writeFileSync(path.join(tmp, 'guide.md'), 'A guide for an invented writer.\n');
@@ -166,12 +198,9 @@ test('the whole network over MCP: three passages through the stub server', { ski
   );
   const voice = readVoice(tmp);
   const asked = [];
-  const desk = {
-    ask(q, answer) {
-      asked.push(q.payload);
-      setTimeout(() => answer(q.payload.proposal), 10);
-    },
-    withdraw() {},
+  const person = (item) => {
+    asked.push(item.payload);
+    return { kind: 'approve' }; // the person approves everything, so the run ends
   };
   process.env.TIMBRE_BATCH_MS = '300';
   const res = await runTimbre({
@@ -179,7 +208,7 @@ test('the whole network over MCP: three passages through the stub server', { ski
     voice,
     adapter: await adapterFor(path.join(tmp, 'post.md')),
     engine,
-    desk,
+    person,
     run: path.join(tmp, 'run'),
     date: '2026-11-07',
   });

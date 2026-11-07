@@ -46,9 +46,14 @@ access to its run folders; it carries the folder to them:
 
 - **Call** `tools/call` on the server's configured tool with:
   `{ system_prompt: <the prompt file's text>, brief: <the stdin brief>,
-  files: { "passages.json": ..., "rewrites.json": ... } }` — `files` holds
+  files: { "passages.json": ..., "rewrites.json": ... },
+  voice: { guide: { path, text }, samples: [{ path, text }] } }` — `files` holds
   every file the step's folder owes the model (the reviewers get
-  `rewrites.json` beside `passages.json`; the writer does not).
+  `rewrites.json` beside `passages.json`; the writer does not), and `voice`
+  carries the guide's and samples' **contents**, read locally, because a
+  model behind MCP cannot read files and the step's prompt asks it to score
+  against the guide. The chosen model call is the only place those
+  contents go; a sample that cannot be read rides as `{ path, unreadable }`.
 - **Reply** the server returns the step's output object — `rewrites.json`'s
   shape for the writer, a reviews file's object for a reviewer — plus
   optional `cost_usd` and the tool text may carry `usage`. timbre validates

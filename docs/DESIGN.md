@@ -59,8 +59,10 @@ passages -> writer -> invariants -> voice review -+-> retry -> writer (once)
 - **Invariants** is a script, before any model sees the rewrite: what the rules file says must survive (numbers,
   quotes, links, tokens, a length limit, banned words or forms).
 - **Retry**: a rewrite that fails the script or either reviewer goes back to the writer once with the notes.
-- **You**: Approve, Edit or No on the page (agent-neuron's, with timbre's look). Your answers are kept with their
-  questions by the host (agent-neuron decision 0008, finding 1), and end in the proposal.
+- **You**: Approve, Edit or No on the page (the engine's own — the Rust engine binary serves it per Appendix D, and
+  opens it when the run plants). Your answers are kept with their questions by the host (agent-neuron decision 0008,
+  finding 1): the desk's state carries each ask with its payload, and every accepted answer lands as one line on the
+  run's stderr; they end in the proposal.
 - **Apply** writes only what you approved or edited, keeps a backup, runs an optional check command and restores the
   file if it fails, then logs draft, rewrite and final to the voice folder's feedback, and adds a candidate rule to the
   guide for each edit (a rule seen twice becomes a rule).
@@ -122,8 +124,12 @@ preset, his vault as the voice folder, his checks. His proposals and feedback ke
 
 ## Open questions
 
-- **agent-neuron is not on npm** (its package is private, version 0.0.0). Until it is, timbre depends on its public
-  GitHub repo. Publishing it (npm under Kevin's account) is his call, and comes before timbre goes public.
+- **Where agent-neuron ships to strangers** (changed meaning, 2026-11-07): timbre no longer depends on
+  agent-neuron-as-a-Node-package — the engine is the Rust engine binary (`rust-engine/target/release/neuron-engine`),
+  and timbre's install story is "clone agent-neuron, `cargo build --release`", `TIMBRE_ENGINE`, or `neuron-engine` on
+  the PATH. Whether agent-neuron ever publishes to npm now matters for the TypeScript *reference* engine's users only;
+  what a stranger needs from timbre is a way to fetch or install a built engine binary (a release download, or a
+  published wrapper crate). Kevin's call, as agent-neuron keeps its `dist/` uncommitted and v0.0.0 off npm.
 - **The npm name `timbre`** is likely taken; the package may need a scope.
 - **Apply in place or proposal first**: the kit writes a proposal and applies it as a second step. timbre keeps both
   (`run` ends in a proposal; `run --apply` writes at the end), unless Kevin prefers one.

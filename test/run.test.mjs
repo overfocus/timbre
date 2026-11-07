@@ -19,6 +19,7 @@ try {
 } catch {
   engine = null;
 }
+const SKIP = !engine && 'neuron-engine binary not found (build it: cargo build --release in ../agent-neuron/rust-engine, or set TIMBRE_ENGINE to a folder with the built engine)';
 
 function setup() {
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'timbre-test-'));
@@ -37,21 +38,18 @@ test('claude-code: the prompt as the system prompt, file tools only, the brief n
   assert.deepEqual(args.slice(-4), ['--add-dir', '/run/b/w', '--add-dir', '/voice']);
 });
 
-test('run then apply, end to end', { skip: !engine && 'agent-neuron engine not found (set TIMBRE_ENGINE)', timeout: 120000 }, async () => {
+test('run then apply, end to end', { skip: SKIP, timeout: 120000 }, async () => {
   const tmp = setup();
   process.env.TIMBRE_BATCH_MS = '300';
   const file = path.join(tmp, 'post.md');
   const voice = readVoice(path.join(tmp, 'voice'));
   const asked = [];
-  const desk = {
-    ask(q, answer) {
-      asked.push(q.payload);
-      const { id } = q.payload;
-      setTimeout(() => answer(id === 'a-post#0' ? q.payload.proposal : id === 'middle#0' ? 'My own words for the second.' : ''), 10);
-    },
-    withdraw() {},
+  const person = (item) => {
+    asked.push(item.payload);
+    const { id } = item.payload;
+    return id === 'a-post#0' ? { kind: 'approve' } : id === 'middle#0' ? { kind: 'edit', text: 'My own words for the second.' } : { kind: 'no' };
   };
-  const res = await runTimbre({ file, voice, adapter: await adapterFor(file), engine, desk, run: path.join(tmp, 'run'), date: '2026-11-06' });
+  const res = await runTimbre({ file, voice, adapter: await adapterFor(file), engine, person, run: path.join(tmp, 'run'), date: '2026-11-06' });
   assert.deepEqual(res.errors, []);
   assert.equal(res.passages, 3);
 

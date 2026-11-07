@@ -32,7 +32,12 @@ function runClaude(args) {
   const files = Object.entries(args.files ?? {})
     .map(([n, v]) => `--- ${n}\n${JSON.stringify(v, null, 2)}`)
     .join('\n\n');
-  const user = `${args.brief ?? ''}\n\nFolder contents (read them here; never write a file):\n\n${files}`;
+  const user = `Voice guide and samples, contents included (read for patterns, never copied):
+${JSON.stringify(args.voice ?? { guide: { unreadable: true }, samples: [] }, null, 2)}
+
+Folder contents (read them here; never write a file):
+
+${files}`;
   const out = spawnSync('claude', ['-p', '--system-prompt-file', promptFile, '--output-format', 'json', '--no-session-persistence', ...(MODEL ? ['--model', MODEL] : [])], {
     input: user,
     encoding: 'utf8',

@@ -36,12 +36,9 @@ mkdirSync(path.join(tmp, 'run'), { recursive: true });
 process.env.TIMBRE_BATCH_MS = '300';
 
 const asked = [];
-const desk = {
-  ask(q, answer) {
-    asked.push(q.payload);
-    setTimeout(() => answer(q.payload.proposal), 5); // the person approves everything, so the demo ends
-  },
-  withdraw() {},
+const person = (item) => {
+  asked.push(item.payload);
+  return { kind: 'approve' }; // the person approves everything, so the demo ends
 };
 
 const voice = readVoice(path.join(tmp, 'voice'));
@@ -50,7 +47,7 @@ const res = await runTimbre({
   voice,
   adapter: await adapterFor(path.join(tmp, 'post.md')),
   engine,
-  desk,
+  person,
   run: path.join(tmp, 'run'),
   date: new Date().toISOString().slice(0, 10),
 });
