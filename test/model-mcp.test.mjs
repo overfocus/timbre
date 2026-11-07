@@ -21,6 +21,7 @@ try {
 } catch {
   engine = null;
 }
+const SKIP = !engine && 'neuron-engine binary not found (build it: cargo build --release in ../agent-neuron/rust-engine, or set TIMBRE_ENGINE to a folder with the built engine)';
 
 let seq = 0;
 function setup(mode, extra) {
@@ -156,7 +157,7 @@ test('the config check accepts and rejects the mcp shapes', () => {
   assert.throws(() => readVoice(withVoice({ modelz: {} })), /uses "undefined"/);
 });
 
-test('the whole network over MCP: three passages through the stub server', { skip: !engine && 'agent-neuron engine not found (set TIMBRE_ENGINE)', timeout: 120000 }, async () => {
+test('the whole network over MCP: three passages through the stub server', { skip: SKIP, timeout: 120000 }, async () => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'timbre-mcp-e2e-'));
   copyFileSync(path.join(HERE, 'fixtures', 'post.md'), path.join(tmp, 'post.md'));
   writeFileSync(path.join(tmp, 'guide.md'), 'A guide for an invented writer.\n');
@@ -166,12 +167,9 @@ test('the whole network over MCP: three passages through the stub server', { ski
   );
   const voice = readVoice(tmp);
   const asked = [];
-  const desk = {
-    ask(q, answer) {
-      asked.push(q.payload);
-      setTimeout(() => answer(q.payload.proposal), 10);
-    },
-    withdraw() {},
+  const person = (item) => {
+    asked.push(item.payload);
+    return { kind: 'approve' }; // the person approves everything, so the run ends
   };
   process.env.TIMBRE_BATCH_MS = '300';
   const res = await runTimbre({
@@ -179,7 +177,7 @@ test('the whole network over MCP: three passages through the stub server', { ski
     voice,
     adapter: await adapterFor(path.join(tmp, 'post.md')),
     engine,
-    desk,
+    person,
     run: path.join(tmp, 'run'),
     date: '2026-11-07',
   });

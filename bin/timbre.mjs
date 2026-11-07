@@ -3,7 +3,6 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { adapterFor } from '../src/adapters/index.mjs';
 import { applyProposal } from '../src/apply.mjs';
 import { findEngine } from '../src/engine.mjs';
@@ -69,18 +68,12 @@ async function main() {
     const voice = readVoice(voiceDir(flags.voice));
     const adapter = await adapterFor(file, flags.adapter);
     const engine = findEngine();
-    const { openPage } = await import(pathToFileURL(engine.page).href);
-    // The page opens when the first passage is ready, not before.
-    let page;
-    const opened = () =>
-      (page ??= openPage({ title: `timbre: ${path.basename(file)}` }).then((p) => {
-        console.log(`page: ${p.url}`);
-        if (process.platform === 'darwin' && flags.open !== 'no') spawn('open', [p.url], { stdio: 'ignore', detached: true }).unref();
-        return p;
-      }));
-    const desk = { ask: (q, a) => void opened().then((p) => p.desk.ask(q, a)), withdraw: (id) => void page?.then((p) => p.desk.withdraw(id)) };
+    // The engine opens its own page; this CLI only relays the desk's address to the user and opens it.
+    // The person below is the user at that page: it resolves with what the desk saw them answer.
+    const person = (item, answer) => answer;
     let run;
     const stop = () => {
+      run ??= process.env.TIMBRE_RUN;
       if (run) {
         const r = proposalFromRun({ run, out: flags.out });
         console.log(`stopped; proposal so far: ${r.file} (${r.answered} answered)`);
@@ -96,16 +89,15 @@ async function main() {
       voice,
       adapter,
       engine,
-      desk,
+      person,
       only,
       slots: flags.slots && Number(flags.slots),
       out: flags.out,
-      onEvent: (e) => {
-        if (!run && process.env.TIMBRE_RUN) run = process.env.TIMBRE_RUN;
+      onDesk: (url) => {
+        if (process.platform === 'darwin' && flags.open !== 'no') spawn('open', [url], { stdio: 'ignore', detached: true }).unref();
       },
       onAnswer: (id, t) => console.log(`answered ${id}: ${t === '' ? 'no' : 'yes'}`),
     });
-    if (page) await (await page).close();
     const p = res.proposal;
     console.log(`proposal: ${p.file}`);
     console.log(`${res.passages} passages: ${p.ready} ready, ${p.look} look, ${p.flagged} flagged; ${p.answered} answered on the page`);
