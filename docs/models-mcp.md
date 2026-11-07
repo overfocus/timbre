@@ -1,11 +1,24 @@
-# Timbre's model calls over MCP (proposed)
+# Timbre's model calls over MCP
 
-**Status: proposed (2026-11-07, for Kevin).** Not built. What this note does:
-it turns "the `send to claude` command sends to n MCP servers" into a
-contract, a config shape, a lifecycle and a test plan, and marks the three
-decisions the maintainer makes. Where it came from: agent-neuron's engine
-grew an MCP surface in M3 (`neuron-engine mcp`), and the kit's harnesses all
-speak MCP; timbre's model layer is the last hardcoded channel in the family.
+**Status: accepted (Kevin, 2026-11-07).** Built on `feat/mcp-models`. What
+this note does: it turned "the `send to claude` command sends to n MCP
+servers" into a contract, a config shape, a lifecycle and a test plan. Where
+it came from: agent-neuron's engine grew an MCP surface in M3
+(`neuron-engine mcp`), and the kit's harnesses all speak MCP; timbre's model
+layer is the last hardcoded channel in the family.
+
+## The decisions (Kevin, 2026-11-07)
+
+| # | Question (the proposal's wording) | Decision |
+|---|---|---|
+| 1 | Failover by list order, first answer wins? | **Yes, ordered failover.** The list order is the priority; no load sharing. |
+| 2 | The reply is the step's output object itself (timbre writes the file), not a pointer to a server-written file? | **Yes.** No server touches a run folder; the brief and the files travel as the call's arguments. |
+| 3 | Which uses may name servers for more than one step? | **Any step may;** a shared `servers` map keeps spawn commands in one place, and the tool name rides in each server entry (a step may override it per step). |
+
+One change from the proposal while building it: the watchdog is a
+**no-output** watchdog with a saner default of 30 s (a model call behind a
+server can be silent for a while and be perfectly alive), per-server
+`ms` to override; the proposal's sentence said 5 s.
 
 ## The item
 

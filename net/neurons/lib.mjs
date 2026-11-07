@@ -6,9 +6,10 @@
 // folder: rewrites.json (writer), reviews-voice.json or reviews-fact.json (reviewers). Each reviewer's folder is its own,
 // so neither sees the other's verdict.
 import { spawn } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mcpModel } from './mcp.mjs';
 
 export const PROMPTS = fileURLToPath(new URL('../../prompts/', import.meta.url));
 
@@ -131,18 +132,26 @@ export async function model(step, dir, brief) {
   const h = header();
   const m = h.models[step] ?? h.models.default;
   const prompt = path.join(PROMPTS, `${step}.md`);
+  if (m.use === 'mcp') {
+    // The MCP channel: the servers are tried in order and the step's file is
+    // written by timbre from the tool's answer (net/neurons/mcp.mjs,
+    // docs/models-mcp.md). The slot spans the whole failover: it is the
+    // call's concurrency, not one spawn's.
+    const release = await slot();
+    releases.add(release);
+    onTermHook();
+    try {
+      return await mcpModel({ step, dir, brief, m, models: h.models });
+    } finally {
+      release();
+      releases.delete(release);
+    }
+  }
   const dirs = [...new Set([dir, h.voice])];
   const { cmd, args, extraEnv } = commandFor(step, m, dir, prompt, dirs);
   const release = await slot();
   releases.add(release);
-  // The engine stops us with SIGTERM to the process group (SPEC 3.1, 3.2): the model calls go with us, and the slots.
-  if (!onTerm) {
-    onTerm = true;
-    process.once('SIGTERM', () => {
-      for (const r of releases) r();
-      process.exit(143);
-    });
-  }
+  onTermHook();
   const started = Date.now();
   const child = spawn(cmd, args, { cwd: dir, env: { ...process.env, ...extraEnv }, stdio: ['pipe', 'pipe', 'pipe'] });
   child.stdin.end(`Folder: ${dir}\n${brief}`);
@@ -168,4 +177,14 @@ export async function model(step, dir, brief) {
   const ok = code === 0 && !res.is_error;
   appendFileSync(path.join(env('TIMBRE_RUN'), 'costs.jsonl'), `${JSON.stringify({ step, use: m.use, dir: path.relative(env('TIMBRE_RUN'), dir), ms: Date.now() - started, usd: res.total_cost_usd ?? res.cost_usd ?? null, ok })}\n`);
   if (!ok) throw new Error(`${step} model failed (exit ${code}): ${String(res.result ?? err).slice(0, 300)}`);
+}
+
+/** The engine stops us with SIGTERM to the process group (SPEC 3.1, 3.2): the model calls go with us, and the slots. */
+function onTermHook() {
+  if (onTerm) return;
+  onTerm = true;
+  process.once('SIGTERM', () => {
+    for (const r of releases) r();
+    process.exit(143);
+  });
 }

@@ -34,9 +34,44 @@ export function readVoice(dir) {
   const cfgFile = path.join(dir, 'config.json');
   const config = existsSync(cfgFile) ? JSON.parse(readFileSync(cfgFile, 'utf8')) : {};
   const models = { ...DEFAULT_MODELS, ...(config.models ?? {}) };
+  if (models.servers) {
+    const map = models.servers;
+    if (!map || typeof map !== 'object' || Array.isArray(map))
+      throw new Error('config.json: models.servers is a map of server names to { command, tool }');
+    for (const [name, entry] of Object.entries(map)) {
+      if (!entry || !Array.isArray(entry.command) || !entry.command.length)
+        throw new Error(`config.json: models.servers["${name}"] needs a command array`);
+    }
+  }
   for (const [step, m] of Object.entries(models)) {
-    if (!['claude-code', 'command'].includes(m.use)) throw new Error(`config.json: model "${step}" uses "${m.use}"; timbre knows claude-code and command`);
-    if (m.use === 'command' && (!Array.isArray(m.command) || !m.command.length)) throw new Error(`config.json: model "${step}" needs a command array`);
+    if (step === 'servers') continue; // the shared servers map, not a step
+    if (!['claude-code', 'command', 'mcp'].includes(m.use))
+      throw new Error(`config.json: model "${step}" uses "${m.use}"; timbre knows claude-code, command and mcp`);
+    if (m.use === 'command' && (!Array.isArray(m.command) || !m.command.length))
+      throw new Error(`config.json: model "${step}" needs a command array`);
+    if (m.use === 'mcp') {
+      const has = (x) => x !== undefined;
+      if (has(m.server) && has(m.servers))
+        throw new Error(`config.json: model "${step}" names both server and servers; one is enough`);
+      if (has(m.ms) && (!Number.isInteger(m.ms) || m.ms < 1))
+        throw new Error(`config.json: model "${step}": ms is a whole number of milliseconds`);
+      const bad = (why) => new Error(`config.json: model "${step}": ${why}`);
+      if (has(m.servers)) {
+        if (!Array.isArray(m.servers) || !m.servers.length) throw bad('servers is a non-empty array');
+        m.servers.forEach((s, i) => {
+          if (!Array.isArray(s.command) || !s.command.length) throw bad(`servers[${i}] needs a command array`);
+          if (Object.keys(s).some((k) => !['name', 'command', 'tool', 'ms'].includes(k)))
+            throw bad(`servers[${i}] has a field timbre does not know (name, command, tool, ms)`);
+        });
+      } else if (has(m.server)) {
+        const shared = models.servers?.[m.server];
+        if (!shared) throw bad(`names server "${m.server}", and the config's servers map has none`);
+        if (!Array.isArray(shared.command) || !shared.command.length)
+          throw bad(`names server "${m.server}", which has no command array`);
+      } else {
+        throw bad('an mcp model needs servers or server');
+      }
+    }
   }
   return {
     dir,
