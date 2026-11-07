@@ -21,8 +21,13 @@ reviewer goes back to the writer once with the notes. A passage reaches the page
 
 ## Use
 
-Needs Node 22 or later, [Claude Code](https://claude.com/claude-code) signed in, and agent-neuron's engine (not on npm
-yet): clone it beside timbre, or anywhere and set `TIMBRE_ENGINE` to it, then `npm install && npm run build` there.
+Needs Node 22 or later, [Claude Code](https://claude.com/claude-code) signed in, and agent-neuron's engine: the Rust
+engine binary, not on npm yet. Clone agent-neuron beside timbre and run `cargo build --release` in its `rust-engine/`
+— timbre finds the built binary there (`rust-engine/target/release/neuron-engine`), or at `$TIMBRE_ENGINE` (a folder
+with a built engine in it: the repo, `rust-engine/`, or the folder that holds the binary), `$AGENT_NEURON` (the older
+name for a checkout), else a `neuron-engine` on your `PATH`. The engine serves the person's page itself, opens it at
+the plant, and timbre relays the `desk: <url>` line its run prints on stderr (the CLI opens it on macOS; `--open no`
+declines).
 
 ```sh
 timbre passages post.md            # what would be rewritten, with ids
@@ -53,7 +58,8 @@ brief on stdin, and writes its JSON file into the folder, as `test/stub-model.mj
 ## Develop
 
 `npm test` runs the adapters, rules and proposal tests, and the whole network end to end with a stub model and a
-scripted person (no model, no network).
+scripted person (no model, no network). The engine is the built `neuron-engine` binary: the end-to-end runs skip when
+it is not built (build it, or set `TIMBRE_ENGINE`).
 
 ## Licence
 
