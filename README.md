@@ -4,9 +4,25 @@ timbre rewrites drafted prose so it sounds like you wrote it. It never changes w
 second reviewer hold the claims, numbers, quotations and links in place, and nothing is written into your file until
 you approve, edit or refuse each passage on a local page.
 
-**Status: private, being built.** Steps 1, 3 and 4 of `docs/DESIGN.md` work: the run, the page, `timbre apply`, Markdown
-and plain text, the `claude-code`, `command` and `mcp` model channels, and — from your samples — `timbre init` and
-learning from your edits. The Anthropic API model (step 2) and the kit wrapper (step 5) come next.
+**Status: working and being finished.** Steps 1, 3 and 4 of `docs/DESIGN.md` work: the run, the page, `timbre apply`,
+Markdown and plain text, the `claude-code`, `command` and `mcp` model channels, and — from your samples — `timbre init`
+and learning from your edits. The Anthropic API model (step 2) is the next channel.
+
+## Get it
+
+```sh
+git clone https://github.com/overfocus/agent-neuron      # beside timbre, or where you like
+git clone https://github.com/overfocus/timbre && cd timbre
+cd ../agent-neuron/rust-engine && cargo build --release && cd ../../timbre
+node bin/timbre.mjs --help
+```
+
+timbre is plain Node (22 or later) with **no dependencies** — nothing to install. It needs the engine the repo above
+builds: `agent-neuron` cloned beside timbre, its `rust-engine/target/release/neuron-engine` found automatically, or at
+`$TIMBRE_ENGINE` (a folder with a built engine in it: the repo, `rust-engine/`, or the folder that holds the binary),
+`$AGENT_NEURON` (the older name for a checkout), else a `neuron-engine` on your `PATH`. The engine serves the person's
+page itself, opens it at the start of a run, and timbre relays the `desk: <url>` line its run prints on stderr (the
+CLI opens it on macOS; `--open no` declines).
 
 ## How it works
 
@@ -22,20 +38,24 @@ reviewer goes back to the writer once with the notes. A passage reaches the page
 
 ## Use
 
-Needs Node 22 or later, [Claude Code](https://claude.com/claude-code) signed in, and agent-neuron's engine: the Rust
-engine binary, not on npm yet. Clone agent-neuron beside timbre and run `cargo build --release` in its `rust-engine/`
-— timbre finds the built binary there (`rust-engine/target/release/neuron-engine`), or at `$TIMBRE_ENGINE` (a folder
-with a built engine in it: the repo, `rust-engine/`, or the folder that holds the binary), `$AGENT_NEURON` (the older
-name for a checkout), else a `neuron-engine` on your `PATH`. The engine serves the person's page itself, opens it at
-the plant, and timbre relays the `desk: <url>` line its run prints on stderr (the CLI opens it on macOS; `--open no`
-declines).
+Needs [Claude Code](https://claude.com/claude-code) signed in (or any model channel the config names — `command` or
+MCP servers), and the voice folder's first line of truth: its guide. Run timbre as `node bin/timbre.mjs` (or `npm
+link` it as `timbre`):
 
 ```sh
-timbre init samples/*.md --voice ~/.timbre/me   # once: a voice folder drafted from your own writing, a draft to correct
-timbre passages post.md            # what would be rewritten, with ids
-timbre run post.md --voice ~/.timbre/me          # the page opens as passages clear their checks; ends in post.timbre.md
-timbre apply post.timbre.md        # writes what you approved or edited, backs up first, logs to the voice folder
-timbre guide --voice ~/.timbre/me  # what the guide says now, what it has learned included
+node bin/timbre.mjs init samples/*.md --voice ~/.timbre/me   # once: a voice folder drafted from your own writing, a draft to correct
+node bin/timbre.mjs passages post.md            # what would be rewritten, with ids
+node bin/timbre.mjs run post.md --voice ~/.timbre/me          # the page opens as passages clear their checks; ends in post.timbre.md
+node bin/timbre.mjs apply post.timbre.md        # writes what you approved or edited, backs up first, logs to the voice folder
+node bin/timbre.mjs guide --voice ~/.timbre/me  # what the guide says now, what it has learned included
+```
+
+To see the whole pipeline without setting a voice folder up first, the demo runs one invented file with the writer on
+Claude Code and the reviewers through an MCP server that fronts Claude — a real run's figures and proposal, all on
+invented text:
+
+```sh
+node demo/run-over-mcp.mjs
 ```
 
 `timbre run --only <id,id>` takes some passages; a `<!-- timbre -->` comment in a Markdown file limits the run to what
@@ -45,7 +65,7 @@ follows it (up to `<!-- /timbre -->`). Answers you did not give on the page can 
 ## Init: the voice folder, drafted from your samples
 
 ```sh
-timbre init samples/*.md --voice ~/.timbre/me
+node bin/timbre.mjs init samples/*.md --voice ~/.timbre/me
 ```
 
 One run of it: timbre reads each sample file, copies it into `samples/` (copies, not links: the folder must stand
@@ -61,8 +81,8 @@ The channel the draft goes through is `--through` — a models object exactly li
 a file:
 
 ```sh
-timbre init samples/*.md --through '{"default": {"use": "command", "command": ["my-model", "--json"]}}'
-timbre init samples/*.md --through models.json
+node bin/timbre.mjs init samples/*.md --through '{"default": {"use": "command", "command": ["my-model", "--json"]}}'
+node bin/timbre.mjs init samples/*.md --through models.json
 ```
 
 Without it, the call goes through Claude Code as signed in (`{"default": {"use": "claude-code"}}`). `mcp` works the
@@ -73,7 +93,7 @@ config checks would refuse. A refused or failed init leaves no voice folder behi
 ## Guide: what the voice folder says
 
 ```sh
-timbre guide --voice ~/.timbre/me
+node bin/timbre.mjs guide --voice ~/.timbre/me
 ```
 
 Prints the voice folder's `guide.md` — the draft you corrected, and, when learning is on, the section that has
