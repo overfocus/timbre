@@ -1,9 +1,10 @@
 # The lenov proposals bridge (proposed)
 
-**Status: proposed (2026-11-07, for Kevin).** An experiment to run after steps
+**Status: built (2026-11-07): the adapter, the fixture and the tests are in (see "What was built"); trying it on a
+real proposal is what still waits on Kevin.** An experiment to run after steps
 2-4 of `docs/DESIGN.md`, not before: it needs a pluggable model (step 2), and
 its point is the guide as data, which step 3's `timbre init` already makes
-true. Nothing here is built.
+true.
 
 ## What it is
 
@@ -52,3 +53,42 @@ protects behind it.
 An invented book and an invented edit, as lenov's `examples/harbor-one` is:
 hunk ids e0001/e0002, two scenes, one quote to keep. No real manuscript. The
 stub model stands in for both reviews, as today's tests do.
+
+## What was built
+
+- **`--adapter lenov`** (`src/adapters/lenov.mjs`), on a vault's
+  `Proposals/edits/<id>-<slug>.md`: one text hunk (with `current` and
+  `proposed`) is one passage — `kind: 'edit hunk'`, the edit's `level` on it,
+  with `scene`, `why` and lenov's suggested `proposed` riding. The draft is
+  the hunk's `current`, so the page's draft/proposal diff is lenov's diff
+  verbatim. A developmental hunk (only `scene` and `why`; lenov refuses to
+  accept an edit that has one) is no passage: the note stays the author's.
+- **The hunk id is the passage's key**: `<edit id>#<n>`, n from 1 across the
+  hunks as lenov check numbers them. A re-run after the vault moves resolves
+  the same keys, so the stale work is replaced, and apply's drift guard (the
+  same one every adapter has) protects each answer against the hunk's own
+  `current`.
+- **The scene's quotes ride the passage as `keep` tokens**: every front-matter
+  quote of the hunk's scene (evidence, bonds, threads, turns, knowledge,
+  when — the quotes lenov checks) that the hunk's `current` holds, so a
+  rewrite that would drop the evidence fails the invariants before the page
+  (net's `invariants.mjs` merges a passage's `keep` into the rules file's).
+  The scenes come from the vault around the proposal: the adapter walks up to
+  the folder holding `lenov.yaml` and reads `Manuscript/*.md`.
+- **apply is unchanged** (`timbre apply <proposal>`): it writes the answers
+  into the hunk's `proposed:` lines (one line, YAML-quoted where the plain
+  scalar would not read back), backs the edit file up in the voice folder,
+  and the voice folder's optional `check` command (`lenov check <vault>`)
+  runs after — a failure restores the file. The value timbre never touches
+  the vault is kept: no `lenov accept`, no writes outside the proposal file.
+- **The run's proposal needs `--out`** outside the vault: a `Proposals/`
+  folder loads every .md in lenov's check.
+- **The fixture**: `test/fixtures/lenov-vault`, an invented vault
+  (`canal-one`, two `Manuscript/` scenes, one evidence quote sitting in the
+  first hunk's `current`) and the invented edit `e0001-the-second-boat.md`.
+  **The tests**: `test/lenov.test.mjs` — hunks as passages with their keeps, a
+  developmental hunk skipped, `put` with its drift guard and quoting, the
+  quote-dropping rewrite failing the invariants, and the whole network on the
+  fixture with the stub model and a scripted person: run, apply against the
+  config's check and a failing one, the drift skip, and a re-run after the
+  vault moved (same hunk keys).
