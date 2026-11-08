@@ -6,10 +6,17 @@ import path from 'node:path';
 import { adapterFor } from '../src/adapters/index.mjs';
 import { applyProposal } from '../src/apply.mjs';
 import { findEngine } from '../src/engine.mjs';
+import { initVoice, throughModels } from '../src/init.mjs';
 import { proposalFromRun, runTimbre } from '../src/run.mjs';
 import { readVoice, voiceDir } from '../src/voice.mjs';
 
 const USAGE = `usage:
+  timbre init <samples..> [--voice <dir>] [--through "<json>"|<path>]
+      a new voice folder from your own writing: the samples copied, and one model call drafts guide.md (a draft
+      for you to correct) and a starting rules.json; --through names the channel, a models object like a
+      config's "models" (default: claude-code, as signed in to Claude Code)
+  timbre guide [--voice <dir>]
+      print the voice folder's guide.md
   timbre run <file> [--voice <dir>] [--only <id,id>] [--out <proposal>] [--adapter <name|module>] [--slots <n>] [--open no]
       rewrite the file's passages; answer each on the page that opens; ends in a proposal (<file>.timbre.md)
   timbre apply <proposal> [--voice <dir>] [--check "<command>"] [--dry-run]
@@ -47,18 +54,38 @@ async function main() {
     return;
   }
 
+  if (cmd === 'init') {
+    if (!pos.length) throw new Error('timbre init <samples..> (the files whose writing the voice is drawn from)');
+    const n = [...new Set(pos)].length;
+    const r = await initVoice({ samples: pos, voice: voiceDir(flags.voice), through: throughModels(flags.through) });
+    console.log(`timbre init: voice folder ${r.voice} (${n} sample${n === 1 ? '' : 's'} given, ${r.copied.length} copied into samples/)`);
+    console.log(`  guide.md: drafted by one model call through ${r.use} (${r.ms ? `${Math.round(r.ms / 100) / 10}s` : 'no clock'}), rules.json started (${Object.keys(r.rulesOf).length || 'no extra'} entries; built-ins always on), feedback.jsonl and backups/ empty`);
+    console.log(`DRAFT: ${r.guide} is a draft for you to correct — read it and fix what the model got wrong before any run: it is the contract the reviewers score against.`);
+    console.log(`next: correct guide.md (timbre guide prints it), then timbre run <file> --voice ${r.voice}`);
+    return;
+  }
+
   if (cmd === 'apply') {
     if (!pos[0]) throw new Error('timbre apply <proposal>');
     const r = await applyProposal(pos[0], { voice: flags.voice, check: flags.check, dryRun: !!flags['dry-run'] });
     const list = (xs) => (xs.length ? xs.join(', ') : 'none');
     console.log(`${flags['dry-run'] ? 'would apply' : 'applied'} to ${r.target}: approved ${list(r.applied)}; edited ${list(r.edited)}; rejected ${list(r.rejected)}; unanswered ${list(r.unanswered)}`);
     for (const s of [...r.skipped, ...r.invalid]) console.log(`  skipped ${s}`);
+    for (const x of r.learned?.learned ?? []) console.log(`learned: candidate from ${x.id} — under "${x.wording}", in the guide's Learned from edits`);
+    for (const p of r.learned?.promoted ?? []) console.log(p.mode === 'joined' ? `promoted (seen ${p.seen}): "${p.wording}" — seen again, the rule's sources` : `promoted (seen ${p.seen}): "${p.wording}" is a rule now`);
+    for (const f of r.learned?.failures ?? []) console.log(`  not learned: ${f}`);
     if (r.backup) console.log(`backup: ${r.backup}`);
     if (r.check) console.log(`check (${r.check.cmd}): ${r.check.ok ? 'passed' : 'FAILED, the file is restored and nothing was logged'}`);
     if (r.restored) {
       console.log(r.check.output);
       process.exitCode = 1;
     }
+    return;
+  }
+
+  if (cmd === 'guide') {
+    const voice = readVoice(voiceDir(flags.voice));
+    process.stdout.write(readFileSync(voice.guide, 'utf8'));
     return;
   }
 

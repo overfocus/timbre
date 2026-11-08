@@ -1,7 +1,10 @@
 // A stand-in MCP model server, for tests: MCP over stdio, one tool ("answer",
 // or "x" in the other-tool mode), which answers from the call's arguments the
 // way test/stub-model.mjs answers from its folder — so the end-to-end run
-// test can go through MCP with the same shapes.
+// test can go through MCP with the same shapes. The CLI steps too: `init`
+// drafts its guide from the call's init.json, `learn` words its rule from the
+// call's edit.json, and `echo-call` writes the call's whole arguments to
+// $TIMBRE_LOG (what travelled, and what did not).
 //   ok           the step's object as the tool's text answer
 //   structured   the answer as structuredContent, {json, cost_usd: 0.01}
 //   envelope     the answer as text with {json, cost_usd: 0.01}
@@ -11,6 +14,7 @@
 //   slow <ms>    waits <ms> before answering
 //   hang         never answers tools/call
 //   echo-voice   answers normally, but writes the call's `voice` argument to <run>/voice-args.json
+//   echo-call    answers normally, but writes the call's arguments to $TIMBRE_LOG
 //   crash        exits before the handshake
 import { appendFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -33,29 +37,42 @@ function answerTheCall(msg) {
   if (run && ps.length) {
     appendFileSync(path.join(run, 'stub.log'), `${step} ${ps.map((p) => p.id).join(',')}\n`);
   }
-  if (!files['passages.json']?.guide) {
-    send({ jsonrpc: '2.0', id: msg.id, result: { isError: true, content: [{ type: 'text', text: 'no guide' }] } });
-    return;
-  }
   let obj;
-  if (step === 'writer') {
-    const retry = files['notes.json'] !== undefined;
-    obj = {};
-    for (const p of ps) {
-      obj[p.id] = retry ? { text: `Said again, ${p.text}`, round: 2 } : { text: `Put plainly, ${p.text}${p.text.includes('ADDNUM') ? ' 42' : ''}`, round: 1 };
-    }
+  if (step === 'init') {
+    // The samples came as contents (init.json): the guide names each one's name and text length — the proof they travelled.
+    const seen = (files['init.json']?.samples ?? []).map((s) => `${s.name} (${s.text.length})`.replace(/[\n\r]/g, ' ')).join(', ');
+    obj = {
+      guide: `# Voice guide\n\n## Traits\n\nThe stub writer of ${seen || 'no samples'} is plain and short, and closes on a short line.\n\n## Checklist\n\n1. Says the same thing as the draft (must).\n2. Ends on a short line.\n\n## Guardrails\n\nNo new claims.\n`,
+      rules: {},
+    };
+  } else if (step === 'learn') {
+    // The edit came as contents (edit.json): the wording echoes the writer's final — the proof it travelled.
+    const e = files['edit.json'] ?? {};
+    obj = { [e.id ?? 'x']: `From the passage: ${e.final ?? ''}` };
   } else {
-    const rw = files['rewrites.json'];
-    obj = {};
-    for (const p of ps) {
-      const failed = step === 'voice' && p.text.includes('FAILVOICE') && rw?.[p.id]?.round === 1;
-      obj[p.id] = {
-        pass: !failed,
-        ...(step === 'voice' && { checks: { 1: 'pass', 2: failed ? 'fail' : 'pass', 3: 'na' } }),
-        notes: failed ? 'check 2: start with the point' : 'fine',
-        borderline: '',
-        advisory: '',
-      };
+    if (!files['passages.json']?.guide) {
+      send({ jsonrpc: '2.0', id: msg.id, result: { isError: true, content: [{ type: 'text', text: 'no guide' }] } });
+      return;
+    }
+    if (step === 'writer') {
+      const retry = files['notes.json'] !== undefined;
+      obj = {};
+      for (const p of ps) {
+        obj[p.id] = retry ? { text: `Said again, ${p.text}`, round: 2 } : { text: `Put plainly, ${p.text}${p.text.includes('ADDNUM') ? ' 42' : ''}`, round: 1 };
+      }
+    } else {
+      const rw = files['rewrites.json'];
+      obj = {};
+      for (const p of ps) {
+        const failed = step === 'voice' && p.text.includes('FAILVOICE') && rw?.[p.id]?.round === 1;
+        obj[p.id] = {
+          pass: !failed,
+          ...(step === 'voice' && { checks: { 1: 'pass', 2: failed ? 'fail' : 'pass', 3: 'na' } }),
+          notes: failed ? 'check 2: start with the point' : 'fine',
+          borderline: '',
+          advisory: '',
+        };
+      }
     }
   }
   if (MODE === 'structured') {
@@ -97,9 +114,12 @@ process.stdin.on('data', (c) => {
         break;
       }
       case 'tools/call': {
+        const run = process.env.TIMBRE_RUN;
         if (MODE === 'echo-voice') {
-          const run = process.env.TIMBRE_RUN;
           if (run) writeFileSync(path.join(run, 'voice-args.json'), JSON.stringify(msg.params.arguments.voice ?? null));
+        } else if (MODE === 'echo-call') {
+          const log = process.env.TIMBRE_LOG;
+          if (log) writeFileSync(log, JSON.stringify(msg.params.arguments));
         }
         if (MODE === 'slow') setTimeout(() => answerTheCall(msg), EXTRA);
         else if (MODE === 'hang') {

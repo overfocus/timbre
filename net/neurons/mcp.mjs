@@ -14,18 +14,20 @@ import { spawn } from 'node:child_process';
 import { appendFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-/** The file each step's output is written into, by the name its prompt owns. */
-export const STEP_FILE = { writer: 'rewrites.json', voice: 'reviews-voice.json', fact: 'reviews-fact.json' };
+/** The file each step's output is written into, by the name its prompt owns. The run steps (writer, voice, fact) are
+ *  staged inside a run; `init` and `learn` are the CLI's steps outside one (src/call.mjs), with a reply file of their own. */
+export const STEP_FILE = { writer: 'rewrites.json', voice: 'reviews-voice.json', fact: 'reviews-fact.json', init: 'draft.json', learn: 'learned.json' };
 const WATCHDOG_DEFAULT = 30_000;
 
 const fail = (msg) => {
   throw new Error(msg);
 };
 
-/** The run's cost log, one row per attempt, `usd` present only when the server gave one. */
+/** The run's cost log, one row per attempt, `usd` present only when the server gave one. A call outside a run (init,
+ *  learn) leaves no row: there is no run folder to keep it in. */
 function costRow({ step, server, ms, usd, ok, why }) {
   const run = process.env.TIMBRE_RUN;
-  if (!run) fail('TIMBRE_RUN is not set (timbre run sets it)');
+  if (!run) return;
   const row = { step, use: 'mcp', server, ms, ok, ...(usd != null && { usd }), ...(why && { why }) };
   appendFileSync(path.join(run, 'costs.jsonl'), `${JSON.stringify(row)}\n`);
 }

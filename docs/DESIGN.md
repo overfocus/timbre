@@ -1,6 +1,8 @@
 # timbre: design note (2026-11-06)
 
-**Status: accepted (Kevin, 2026-11-06).** Step 1 is built (2026-11-06); step 2 is next.
+**Status: accepted (Kevin, 2026-11-06).** Step 1 is built (2026-11-06), the MCP model channels with it (2026-11-07,
+`docs/models-mcp.md`), and steps 3 and 4 — `timbre init` and the learning after apply — are built (2026-11-07). Step 2
+(the Anthropic API model) and step 5 (the kit wrapper) are next.
 
 ## What it is
 
@@ -64,8 +66,10 @@ passages -> writer -> invariants -> voice review -+-> retry -> writer (once)
   finding 1): the desk's state carries each ask with its payload, and every accepted answer lands as one line on the
   run's stderr; they end in the proposal.
 - **Apply** writes only what you approved or edited, keeps a backup, runs an optional check command and restores the
-  file if it fails, then logs draft, rewrite and final to the voice folder's feedback, and adds a candidate rule to the
-  guide for each edit (a rule seen twice becomes a rule).
+  file if it fails, then logs draft, rewrite and final to the voice folder's feedback. When the config has a `learn`
+  model entry, one model call per edited passage words a candidate rule from the writer's own edited text (only that
+  passage's before and after travel), the candidate lands in the guide's `## Learned from edits`, and the same wording
+  seen a second time becomes a rule; without the entry, none of it runs.
 
 ### Inputs (adapters)
 
@@ -117,8 +121,16 @@ preset, his vault as the voice folder, his checks. His proposals and feedback ke
 1. **Skeleton** (done 2026-11-06): the repo, the CLI, the Markdown adapter, the rules file with the general rules, the network and its
    neurons ported from the kit with neutral prompts, the claude-code model. Tests with a stub model, as the kit's.
 2. **The Anthropic API model.**
-3. **`timbre init`**: a guide drafted from samples.
-4. **Learning**: the model step that words a rule from an edit; promotion; `timbre guide` to show what it learned.
+3. **`timbre init`** (done 2026-11-07): a guide drafted from samples. The samples are copied into `<voice>/samples/`
+   (not links: the folder stands alone), one model call drafts `guide.md` — its first line says plainly it is a draft
+   to correct — and a starting `rules.json`, validated by the shape the run reads. The channel is `--through`, a
+   models object inline or as a file (`claude-code` signed in by default), checked like a voice folder's config; init
+   refuses a folder that already has a guide, an unreadable sample, and leaves nothing behind on a failure. `timbre
+   guide` prints the guide.
+4. **Learning** (done 2026-11-07): the model step that words a rule from an edit; promotion; `timbre guide` to show
+   what it learned. One call per edited passage through an optional `learn` model entry (skipped without it), the
+   candidates land in the guide's `## Learned from edits` with their source and date, and the section is re-checked on
+   every apply: a wording seen twice (punctuation and case aside) becomes one rule line, the candidates gone.
 5. **Kevin's kit as a wrapper** (his adapter and preset), run on one of his real files beside the kit's own.
 6. **The README, a demo with an invented writer, the page's look**; then a stranger's run end to end, and public.
 
