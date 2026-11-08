@@ -17,12 +17,15 @@ const USAGE = `usage:
       config's "models" (default: claude-code, as signed in to Claude Code)
   timbre guide [--voice <dir>]
       print the voice folder's guide.md
-  timbre run <file> [--voice <dir>] [--only <id,id>] [--out <proposal>] [--adapter <name|module>] [--slots <n>] [--open no]
+  timbre run <file> [--voice <dir>] [--only <id,id>] [--out <proposal>] [--adapter <markdown|text|lenov|module>] [--slots <n>] [--open no]
       rewrite the file's passages; answer each on the page that opens; ends in a proposal (<file>.timbre.md)
   timbre apply <proposal> [--voice <dir>] [--check "<command>"] [--dry-run]
       write what you approved or edited into the file, back it up first, and log it to the voice folder
-  timbre passages <file> [--adapter <name|module>]
+  timbre passages <file> [--adapter <markdown|text|lenov|module>]
       list the passages timbre would rewrite, with their ids
+
+lenov's edit proposals go by --adapter lenov on a Proposals/edits/*.md file and take --out for the
+timbre proposal (a vault's Proposals/ loads every .md); docs/lenov-proposals.md is the note on the bridge.
 
 The voice folder is --voice, else $TIMBRE_VOICE, else ~/.timbre/default (guide.md, samples/, rules.json, config.json).`;
 
@@ -50,7 +53,7 @@ async function main() {
   if (cmd === 'passages') {
     if (!pos[0]) throw new Error('timbre passages <file>');
     const adapter = await adapterFor(pos[0], flags.adapter);
-    for (const p of adapter.passages(readFileSync(pos[0], 'utf8'))) console.log(`${p.id}\t${p.kind}\t${p.text.length > 70 ? `${p.text.slice(0, 69)}…` : p.text}`);
+    for (const p of adapter.passages(readFileSync(pos[0], 'utf8'), pos[0])) console.log(`${p.id}\t${p.kind}\t${p.text.length > 70 ? `${p.text.slice(0, 69)}…` : p.text}`);
     return;
   }
 

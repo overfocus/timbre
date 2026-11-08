@@ -98,7 +98,9 @@ function approveText(item) {
  */
 export async function runTimbre({ file, voice, adapter, engine, person, only, slots, run, out, date, onAnswer, onDesk }) {
   const target = path.resolve(file);
-  const all = adapter.passages(readFileSync(target, 'utf8')).map(({ id, kind, text, before, after }) => ({ id, kind, text, before, after }));
+  // The adapter's own passage fields (an edit hunk's level, why, proposed, scene, keep) ride; its start/end/prefix
+  // line map is for put() and nothing else.
+  const all = adapter.passages(readFileSync(target, 'utf8'), target).map(({ start, end, prefix, ...p }) => p);
   for (const id of only ?? []) if (!all.some((p) => p.id === id)) throw new Error(`${file} has no passage ${id} (timbre passages ${file} lists them)`);
   const passages = only ? all.filter((p) => only.includes(p.id)) : all;
   if (!passages.length) throw new Error(`${file} has no passages to rewrite`);

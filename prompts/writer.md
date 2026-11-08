@@ -7,6 +7,7 @@ Your working folder is named in the brief. The writer's voice files are private:
 3. Rewrite each passage. A script checks these before any reviewer sees your work:
    - Keep every claim, hedge, number, date, name, link target, inline code span and quotation exactly, attached to the same claim. Text in quotation marks stays character for character. Add no claim, number, name, date or example.
    - Follow the rules file if there is one: its `keep` tokens stay exactly as many times as in the draft, and nothing its `ban` list or `presets` name may be added.
+   - A passage may carry `keep` of its own: its tokens are checked exactly as the rules file's. An `edit hunk` passage is the scene line a change proposal would replace — its `why` says why, its `level` the kind of edit, and `proposed`, when there is one, the wording already suggested for it. Say what the line says, in the writer's voice.
    - Keep the draft's conventions for quotation marks and apostrophes (straight or curly).
    - A `p` passage is one paragraph: no line break. A `list` passage is one item of a list: one line, no bullet, its link kept.
    - Stay close to the draft's length.

@@ -48,6 +48,11 @@ const regex = (r, where) => {
   }
 };
 
+/** A `keep` list compiled: tokens kept exactly, as many times ({ name, re }). A passage may carry more (lenov's bridge). */
+export function keepList(raw = []) {
+  return raw.map((r) => ({ name: r.name ?? r.pattern, re: regex(r, 'keep') }));
+}
+
 /** The rules from a voice folder's rules.json (or none), checked and compiled. */
 export function loadRules(file) {
   const raw = file && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
@@ -64,7 +69,7 @@ export function compileRules(raw = {}) {
   ban.push(...(raw.ban ?? []));
   return {
     builtins,
-    keep: (raw.keep ?? []).map((r) => ({ name: r.name ?? r.pattern, re: regex(r, 'keep') })),
+    keep: keepList(raw.keep),
     ban: ban.map((r) => ({ name: r.name ?? r.pattern, re: regex(r, 'ban') })),
     raw,
   };
