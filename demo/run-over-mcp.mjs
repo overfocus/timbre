@@ -1,7 +1,7 @@
 // A real run beside the channels: one invented file, the writer step on the
 // claude-code channel, the voice and fact steps through MCP (the server of
 // demo/mcp-claude-server.mjs). Invented writer and invented text only —
-// nothing of the maintainer's is ever read here. Run with Node 24:
+// nothing of the maintainer's is ever read here. Run with Node 22 or later:
 //   node demo/run-over-mcp.mjs [model]
 // It prints the run's figures and leaves the run folder in /tmp to inspect.
 import assert from 'node:assert/strict';

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import * as md from '../src/adapters/markdown.mjs';
 import * as txt from '../src/adapters/text.mjs';
 import { buildProposal, decide, parseProposal } from '../src/proposal.mjs';
@@ -119,4 +121,13 @@ test('proposal: build, parse back, decide', () => {
   assert.deepEqual(decide({ ...ea, answer: 'ok 2' }).action, 'none');
   assert.deepEqual(decide({ ...ea, answer: 'no' }), { action: 'skip' });
   assert.deepEqual(decide({ ...ea, answer: '' }), { action: 'none' });
+});
+
+test('cli: help is printed, and is not an error', () => {
+  const bin = fileURLToPath(new URL('../bin/timbre.mjs', import.meta.url));
+  for (const args of [[], ['help'], ['-h'], ['--help'], ['run', '--help']]) {
+    const r = spawnSync(process.execPath, [bin, ...args], { encoding: 'utf8' });
+    assert.equal(r.status, 0, args.join(' '));
+    assert.match(r.stdout, /^usage:/);
+  }
 });

@@ -4,9 +4,13 @@ timbre rewrites drafted prose so it sounds like you wrote it. It never changes w
 second reviewer hold the claims, numbers, quotations and links in place, and nothing is written into your file until
 you approve, edit or refuse each passage on a local page.
 
-**Status: working and being finished.** Steps 1, 3 and 4 of `docs/DESIGN.md` work: the run, the page, `timbre apply`,
-Markdown and plain text, the `claude-code`, `command` and `mcp` model channels, and — from your samples — `timbre init`
-and learning from your edits. The Anthropic API model (step 2) is the next channel.
+It is built on [agent-neuron](https://neuron.kevinferron.com), which runs scripts, AI models and people as one network:
+the writer, the checks, the two reviewers and you are steps in [one JSON file](net/timbre.network.json), and
+agent-neuron's engine runs it and serves the page you answer on.
+
+**Status: early, and it works end to end.** It rewrites Markdown and plain text, drafts a voice folder from your own
+writing, and learns from your edits. It reaches a model through Claude Code, any command, or an MCP server. A direct
+Anthropic API channel is planned. There is no npm package: the `timbre` on npm is a different project.
 
 ## Get it
 

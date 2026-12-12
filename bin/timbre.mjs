@@ -48,7 +48,7 @@ function parse(argv) {
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const { pos, flags } = parse(rest);
-  if (!cmd || flags.h || flags.help || cmd === 'help') return console.log(USAGE);
+  if (!cmd || flags.h || flags.help || ['help', '-h', '--help'].includes(cmd)) return console.log(USAGE);
 
   if (cmd === 'passages') {
     if (!pos[0]) throw new Error('timbre passages <file>');
