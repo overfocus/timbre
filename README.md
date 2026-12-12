@@ -1,5 +1,7 @@
 # timbre
 
+<img src="assets/brand/icon-256.png" width="92" align="right" alt="timbre's mark: a neon-green neuron whose axon is a sound wave, with a cyan signal on it, on black">
+
 timbre rewrites drafted prose so it sounds like you wrote it. It never changes what a passage says: a script and a
 second reviewer hold the claims, numbers, quotations and links in place, and nothing is written into your file until
 you approve, edit or refuse each passage on a local page.
